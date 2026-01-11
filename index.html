@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Wingman AI - Ton Assistant Séduction</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background-color: #050508; color: #fafafa; font-family: system-ui, -apple-system, sans-serif; }
+        .glass { background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.1); backdrop-filter: blur(10px); }
+        .btn-gradient { background: linear-gradient(135deg, #9333ea 0%, #4f46e5 100%); }
+        .animate-fade-in { animation: fadeIn 0.5s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-md mx-auto space-y-6">
+        <header class="text-center py-6">
+            <h1 class="text-3xl font-bold tracking-tight text-white">Wingman <span class="text-purple-500">AI</span></h1>
+            <p class="text-gray-400 text-sm mt-2">Réponses parfaites. Zéro stress.</p>
+        </header>
+
+        <main class="glass rounded-3xl p-6 space-y-4">
+            <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">Le message reçu</label>
+                <textarea id="inputMsg" rows="4" class="w-full bg-black/40 border border-white/10 rounded-2xl p-4 text-white focus:ring-2 focus:ring-purple-500 outline-none transition" placeholder="Colle son message ici..."></textarea>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">Ton souhaité</label>
+                <div class="grid grid-cols-2 gap-2" id="toneSelector">
+                    <button onclick="selectTone('Fun', event)" class="tone-btn glass py-2 rounded-xl text-sm border-purple-500 border-2">Fun ⚡</button>
+                    <button onclick="selectTone('Charismatique', event)" class="tone-btn glass py-2 rounded-xl text-sm border-transparent border-2">Charisme 🔥</button>
+                    <button onclick="selectTone('Détaché', event)" class="tone-btn glass py-2 rounded-xl text-sm border-transparent border-2">Détaché 🧊</button>
+                    <button onclick="selectTone('Romantique', event)" class="tone-btn glass py-2 rounded-xl text-sm border-transparent border-2">Romantique ❤️</button>
+                </div>
+            </div>
+
+            <button onclick="generateAnswers()" id="generateBtn" class="w-full btn-gradient py-4 rounded-2xl font-bold text-white shadow-lg shadow-purple-500/20 active:scale-95 transition">
+                Générer 3 réponses
+            </button>
+            <p id="counter" class="text-center text-xs text-gray-500">Crédits gratuits restants : 3/3</p>
+            <div id="results" class="hidden space-y-3"></div>
+
+            <div id="paywall" class="hidden glass p-6 rounded-3xl text-center border border-yellow-500/30">
+                <h2 class="text-xl font-bold mb-2">Plus de crédits ?</h2>
+                <p class="text-gray-400 text-sm mb-4">Continue de séduire sans limite.</p>
+                <button onclick="unlockCredits()" class="block w-full bg-yellow-600 py-3 rounded-xl font-bold transition hover:bg-yellow-500">Débloquer maintenant</button>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        let selectedTone = "Fun";
+        let credits = parseInt(localStorage.getItem('credits')) || 3;
+
+        window.addEventListener('load', () => updateCounter());
+
+        window.selectTone = (tone, event) => {
+            selectedTone = tone;
+            document.querySelectorAll('.tone-btn').forEach(btn => {
+                btn.classList.remove('border-purple-500');
+                btn.classList.add('border-transparent');
+            });
+            event.currentTarget.classList.add('border-purple-500');
+            event.currentTarget.classList.remove('border-transparent');
+        };
+
+        window.generateAnswers = async () => {
+            const input = document.getElementById('inputMsg').value.trim();
+            if(!input) return alert("Colle un message !");
+            if(credits <= 0) {
+                document.getElementById('paywall').classList.remove('hidden');
+                return;
+            }
+
+            const btn = document.getElementById('generateBtn');
+            btn.innerText = "L'IA réfléchit...";
+            btn.disabled = true;
+
+            try {
+                // APPEL AU SERVEUR VERCEL
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        prompt: `Tu es un expert en séduction. Voici un message reçu : "${input}". Génère 3 réponses courtes et percutantes sur un ton ${selectedTone}. Réponds uniquement avec les 3 phrases, une par ligne.`
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.text) {
+                    const answers = data.text.split('\n').filter(a => a.trim() !== "");
+                    displayResults(answers);
+                    credits--;
+                    localStorage.setItem('credits', credits);
+                    updateCounter();
+                } else {
+                    throw new Error(data.error || "Erreur inconnue");
+                }
+
+            } catch (err) {
+                console.error(err);
+                alert("Erreur : Le serveur est peut-être en train de démarrer ou la clé est mal configurée.");
+            } finally {
+                btn.innerText = "Générer 3 réponses";
+                btn.disabled = false;
+            }
+        };
+
+        function displayResults(answers) {
+            const container = document.getElementById('results');
+            container.innerHTML = "";
+            container.classList.remove('hidden');
+            answers.forEach(ans => {
+                const div = document.createElement('div');
+                div.className = "glass p-4 rounded-2xl flex justify-between items-center animate-fade-in";
+                const safeAns = ans.replace(/'/g, "\\'");
+                div.innerHTML = `<p class="text-sm pr-2 text-white">${ans}</p>
+                                 <button onclick="navigator.clipboard.writeText('${safeAns}'); alert('Copié !')" class="text-xs text-purple-400 font-bold">Copier</button>`;
+                container.appendChild(div);
+            });
+        }
+
+        function updateCounter() {
+            const counter = document.getElementById('counter');
+            if(counter) counter.innerText = `Crédits gratuits restants : ${credits}/3`;
+        }
+
+        window.unlockCredits = () => {
+            credits = 3;
+            localStorage.setItem('credits', 3);
+            updateCounter();
+            document.getElementById('paywall').classList.add('hidden');
+        };
+    </script>
+</body>
+</html>
